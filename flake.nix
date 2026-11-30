@@ -81,9 +81,22 @@
             };
             environment.systemPackages = [
               ghosttyWayland
+              pkgs-unstable.anomaly-hex
               pkgs-unstable.herdr
               pkgs-unstable.oxidezap
             ];
+            systemd.user.services.hex = {
+              description = "Hex voice dictation";
+              partOf = [ "graphical-session.target" ];
+              after = [ "graphical-session.target" ];
+              wantedBy = [ "graphical-session.target" ];
+              serviceConfig = {
+                Type = "notify";
+                ExecStart = "${pkgs.lib.getExe pkgs-unstable.anomaly-hex} service";
+                Restart = "on-failure";
+                RestartSec = 5;
+              };
+            };
             systemd.user.services.oxidezap = {
               description = "OxideZap WhatsApp client";
               partOf = [ "graphical-session.target" ];
