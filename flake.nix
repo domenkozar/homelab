@@ -2,7 +2,7 @@
   description = "Cachix Deploy Agents";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     cachix.url = "github:cachix/cachix";
     cachix-deploy-flake.url = "github:cachix/cachix-deploy-flake";
@@ -14,10 +14,6 @@
       url = "github:AvengeMedia/DankMaterialShell";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    quickshell = {
-      url = "github:quickshell-mirror/quickshell/v0.3.1";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     niri-screenshare = {
       url = "github:pantarune/niri-screenshare";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -26,7 +22,7 @@
     factorseal.url = "github:cachix/factorseal";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, cachix, cachix-deploy-flake, nixos-hardware, stylix, ghostty, dms, quickshell, niri-screenshare, factorseal }:
+  outputs = { self, nixpkgs, nixpkgs-unstable, cachix, cachix-deploy-flake, nixos-hardware, stylix, ghostty, dms, niri-screenshare, factorseal }:
     let
       system = "x86_64-linux";
       pkgs = import "${nixpkgs}" {
@@ -108,7 +104,6 @@
                 RestartSec = 5;
               };
             };
-            programs.dank-material-shell.quickshell.package = quickshell.packages.${system}.default;
             xdg.portal.extraPortals = [ niriScreenshare ];
             # Use Ghostty's bundled single-instance service for login and D-Bus launches.
             systemd.packages = [ ghostty.packages.${system}.default ];
