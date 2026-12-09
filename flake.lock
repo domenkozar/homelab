@@ -286,11 +286,11 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "lastModified": 1796723632,
-        "narHash": "sha256-V48cfLNe4rY3+qqvN/jb+oYGl0G7GgzPfPoVHCZHdd0=",
+        "lastModified": 1796816771,
+        "narHash": "sha256-oJPtUGVFyIywfTi8MywkIlWaHrS4XK4s1l1MSUQ729Q=",
         "owner": "cachix",
         "repo": "factorseal",
-        "rev": "cc765147183e5b7ca6cccc802954f50d73932a11",
+        "rev": "57ba57126040e17243a4efa9a924c377a9810e49",
         "type": "github"
       },
       "original": {
