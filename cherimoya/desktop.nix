@@ -16,8 +16,6 @@ in
     enable = true;
     icons.enable = true;
     base16Scheme = "${pkgs.base16-schemes}/share/themes/ocean.yaml";
-    # The pinned Stylix target sets kmscon options removed in NixOS 26.11.
-    targets.kmscon.enable = false;
   };
   
   programs.niri.enable = true;
