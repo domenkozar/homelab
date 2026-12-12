@@ -20,6 +20,11 @@ in
   
   programs.niri.enable = true;
   environment.etc."niri/recording.kdl".source = ./obs/recording.kdl;
+  environment.etc."niri/hex.kdl".source = ./hex.kdl;
+  # Keep the main Niri config editable and manage only the Hex include.
+  systemd.user.tmpfiles.users.domen.rules = [
+    "L+ %h/.config/niri/homelab-hex.kdl - - - - /etc/niri/hex.kdl"
+  ];
   security.polkit.enable = true;
   # DMS falls back to direct sysfs writes when logind cannot resolve its session.
   services.udev.packages = [ pkgs.brightnessctl ];

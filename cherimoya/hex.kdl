@@ -1,0 +1,6 @@
+// The GNOME portal on Niri advertises GlobalShortcuts but fails to bind them.
+binds {
+    Alt+Space repeat=false hotkey-overlay-title="Toggle Hex dictation" {
+        spawn "/run/current-system/sw/bin/hex" "dictation" "toggle";
+    }
+}
