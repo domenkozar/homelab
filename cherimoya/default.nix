@@ -5,6 +5,7 @@
     [
       ./hardware-configuration.nix
       ./desktop.nix
+      ./monitor-power.nix
     ];
 
   # Use the systemd-boot EFI boot loader.

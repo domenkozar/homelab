@@ -1,0 +1,143 @@
+Subject: [PATCH] usb: typec: ucsi: Retry SET_PDR without accepting role swaps
+
+On a Lenovo Yoga Slim 7 14APU8 with BIOS M6CN44WW, connecting a Samsung
+M7 monitor sometimes leaves the laptop sourcing power. Writing "sink"
+to power_role then fails with -EINVAL. The PPM reports an invalid
+command-specific parameter for SET_PDR with bit 25 set (0x0301000b).
+
+On the same connection, sending 0x0101000b instead switches the laptop
+to sink and starts charging while the display stays connected.
+
+Keep accepting incoming power role swaps by default. If the PPM rejects
+the argument, retry the requested role once with bit 25 clear. This can
+disable acceptance of incoming swaps until disconnect or PPM reset.
+
+Pass the invalid argument indication to the caller so an invalid
+connector, an unrecognized command or a transport error returning
+-EINVAL cannot trigger the retry. Keep the existing diagnostic if the
+retry also fails with an invalid argument.
+
+OpenAI Codex assisted with the diagnosis, patch, changelog and tests.
+
+Fixes: c1b0bc2dabfa ("usb: typec: Add support for UCSI interface")
+
+diff --git a/drivers/usb/typec/ucsi/ucsi.c b/drivers/usb/typec/ucsi/ucsi.c
+--- a/drivers/usb/typec/ucsi/ucsi.c
++++ b/drivers/usb/typec/ucsi/ucsi.c
+@@ -166,7 +166,7 @@
+ 	return err ?: UCSI_CCI_LENGTH(*cci);
+ }
+ 
+-static int ucsi_read_error(struct ucsi *ucsi, u8 connector_num)
++static int ucsi_read_error(struct ucsi *ucsi, u8 connector_num, bool *invalid_arg)
+ {
+ 	u64 command;
+ 	u16 error;
+@@ -189,9 +189,14 @@
+ 	case UCSI_ERROR_DEAD_BATTERY:
+ 		dev_warn(ucsi->dev, "Dead battery condition!\n");
+ 		return -EPERM;
++	case UCSI_ERROR_INVALID_CMD_ARGUMENT:
++		if (invalid_arg) {
++			*invalid_arg = true;
++			return -EINVAL;
++		}
++		fallthrough;
+ 	case UCSI_ERROR_INVALID_CON_NUM:
+ 	case UCSI_ERROR_UNREGONIZED_CMD:
+-	case UCSI_ERROR_INVALID_CMD_ARGUMENT:
+ 		dev_err(ucsi->dev, "possible UCSI driver bug %u\n", error);
+ 		return -EINVAL;
+ 	case UCSI_ERROR_OVERCURRENT:
+@@ -226,7 +231,8 @@
+ 
+ static int ucsi_send_command_common(struct ucsi *ucsi, u64 cmd,
+ 				    void *data, size_t size, void *msg_out,
+-				    size_t msg_out_size, bool conn_ack)
++				    size_t msg_out_size, bool conn_ack,
++				    bool *invalid_arg)
+ {
+ 	u8 connector_num;
+ 	u32 cci;
+@@ -258,7 +264,7 @@
+ 			       msg_out, msg_out_size, conn_ack);
+ 
+ 	if (cci & UCSI_CCI_ERROR)
+-		ret = ucsi_read_error(ucsi, connector_num);
++		ret = ucsi_read_error(ucsi, connector_num, invalid_arg);
+ 
+ 	trace_ucsi_run_command(cmd, ret);
+ 
+@@ -270,7 +276,7 @@
+ 		      void *data, size_t size)
+ {
+ 	return ucsi_send_command_common(ucsi, command, data,
+-					size, NULL, 0, false);
++					size, NULL, 0, false, NULL);
+ }
+ EXPORT_SYMBOL_GPL(ucsi_send_command);
+ 
+@@ -282,7 +288,7 @@
+ 		return -EINVAL;
+ 
+ 	return ucsi_send_command_common(ucsi, command, data,
+-					size, msg_out, msg_out_size, false);
++					size, msg_out, msg_out_size, false, NULL);
+ }
+ EXPORT_SYMBOL_GPL(ucsi_write_message_out_command);
+ 
+@@ -852,7 +858,7 @@
+ 	int ret;
+ 
+ 	ret = ucsi_send_command_common(con->ucsi, command, &con->status, size,
+-				       NULL, 0, conn_ack);
++				       NULL, 0, conn_ack, NULL);
+ 
+ 	return ret < 0 ? ret : 0;
+ }
+@@ -1680,11 +1686,12 @@
+ 	return ret;
+ }
+ 
+-static int ucsi_role_cmd(struct ucsi_connector *con, u64 command)
++static int ucsi_role_cmd(struct ucsi_connector *con, u64 command, bool *invalid_arg)
+ {
+ 	int ret;
+ 
+-	ret = ucsi_send_command(con->ucsi, command, NULL, 0);
++	ret = ucsi_send_command_common(con->ucsi, command, NULL, 0, NULL, 0,
++				       false, invalid_arg);
+ 	if (ret == -ETIMEDOUT) {
+ 		u64 c;
+ 
+@@ -1726,7 +1733,7 @@
+ 	command = UCSI_SET_UOR | UCSI_CONNECTOR_NUMBER(con->num);
+ 	command |= UCSI_SET_UOR_ROLE(role);
+ 	command |= UCSI_SET_UOR_ACCEPT_ROLE_SWAPS;
+-	ret = ucsi_role_cmd(con, command);
++	ret = ucsi_role_cmd(con, command, NULL);
+ 	if (ret < 0)
+ 		goto out_unlock;
+ 
+@@ -1748,6 +1755,7 @@
+ {
+ 	struct ucsi_connector *con = typec_get_drvdata(port);
+ 	enum typec_role cur_role;
++	bool invalid_arg = false;
+ 	u64 command;
+ 	int ret = 0;
+ 
+@@ -1767,8 +1775,11 @@
+ 
+ 	command = UCSI_SET_PDR | UCSI_CONNECTOR_NUMBER(con->num);
+ 	command |= UCSI_SET_PDR_ROLE(role);
+-	command |= UCSI_SET_PDR_ACCEPT_ROLE_SWAPS;
+-	ret = ucsi_role_cmd(con, command);
++
++	/* Some PPMs reject a role request combined with accepting swaps. */
++	ret = ucsi_role_cmd(con, command | UCSI_SET_PDR_ACCEPT_ROLE_SWAPS, &invalid_arg);
++	if (invalid_arg)
++		ret = ucsi_role_cmd(con, command, NULL);
+ 	if (ret < 0)
+ 		goto out_unlock;
+ 
