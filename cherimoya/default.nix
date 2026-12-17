@@ -356,18 +356,5 @@ in
     
     # Application services
     cachix-agent.enable = true;
-    
-    # Backup services
-    restic.backups.full = {
-      paths = [ "/home/domen/dev" "/etc" "/nix/var" ];
-      repository = "s3:https://s3.us-west-002.backblazeb2.com/guava-backup";
-      passwordFile = "/etc/restic/password";
-      environmentFile = "/etc/restic/b2";
-      initialize = true;
-      timerConfig = {
-        OnCalendar = "03:00";
-        RandomizedDelaySec = "3h";
-      };
-    };
   };
 }
