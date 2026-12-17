@@ -38,6 +38,12 @@ in
     "vm.nr_overcommit_hugepages" = 4096;
   };
 
+  # Compress idle pages during parallel builds. LZ4 keeps the CPU cost low.
+  zramSwap = {
+    enable = true;
+    algorithm = "lz4";
+  };
+
   # USB-C monitor link training fixes:
   # 1. Retry at same link rate before falling back (avoids unnecessary HBR3→HBR2 drop)
   # 2. Retry on post-training link loss and fall back to non-LTTPR on repeater failure
